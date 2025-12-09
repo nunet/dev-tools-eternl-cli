@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Eternl Wallet</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    /* Glassmorphism backdrop blur fix for Safari */
+    .glass {
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+  </style>
+</head>
+
+<body
+  class="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-800 flex items-center justify-center p-6 text-gray-100">
+
+  <!-- CARD -->
+  <div class="glass bg-white/10 border border-white/20 shadow-2xl rounded-2xl p-8 w-full max-w-2xl">
+
+    <h2
+      class="text-4xl font-extrabold mb-8 text-center bg-gradient-to-r from-blue-300 to-cyan-300 text-transparent bg-clip-text drop-shadow-lg">
+      DMS / Eternl Integration
+    </h2>
+
+    <!-- Message Box -->
+    <div class="mb-8">
+      <label for="msgInput" class="block font-semibold mb-2">Message to Sign</label>
+      <textarea id="msgInput" rows="4"
+        class="w-full p-4 rounded-xl bg-white/10 border border-white/20 focus:ring-2 focus:ring-blue-400 focus:outline-none placeholder-gray-300"
+        placeholder="Type the message you want to sign..."></textarea>
+    </div>
+
+    <!-- Buttons -->
+    <div class="space-y-4">
+
+      <button id="connectBtn"
+        class="w-full py-3 rounded-xl bg-white   text-black font-semibold shadow-lg shadow-blue-600/30 transition">
+        Connect Eternl
+      </button>
+
+      <div class="grid grid-cols-1 gap-4">
+
+        <!-- <button id="pubkeyBtn" disabled
+          class="py-3 rounded-xl bg-white/10 border border-white/20 text-gray-300 font-medium disabled:opacity-40 disabled:cursor-not-allowed transition hover:bg-blue-500 hover:text-white">
+          Get Public Key
+        </button> -->
+
+        <button id="signBtn" disabled
+          class="py-3 rounded-xl bg-white/10 border border-white/20 text-gray-300 font-medium disabled:opacity-40 disabled:cursor-not-allowed transition hover:bg-blue-500 hover:text-white">
+          Sign Message
+        </button>
+
+      </div>
+    </div>
+
+    <!-- Output Sections -->
+    <div class="mt-10 space-y-8">
+
+      <div>
+        <h4 class="text-lg font-semibold mb-1">Signature Output</h4>
+        <pre id="signOutput"
+          class="glass bg-black/30 border border-white/10 text-blue-300 p-4 rounded-xl text-sm overflow-x-auto"></pre>
+      </div>
+
+      <div>
+        <h4 class="text-lg font-semibold mb-1 text-red-400">Error</h4>
+        <pre id="errorOutput"
+          class="glass bg-black/30 border border-white/10 text-red-400 p-4 rounded-xl text-sm overflow-x-auto"></pre>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- JS -->
+  <script>
+    let api = null;
+
+    function out(id, msg) {
+      document.getElementById(id).textContent = msg || "";
+    }
+
+    // Load ?msg=... from URL
+    const params = new URLSearchParams(window.location.search);
+    const urlMsg = params.get("msg");
+    if (urlMsg) document.getElementById("msgInput").value = urlMsg;
+
+    // Connect
+    document.getElementById("connectBtn").onclick = async () => {
+      try {
+        if (!window.cardano || !window.cardano.eternl) {
+          out("errorOutput", "Eternl wallet not detected.");
+          return;
+        }
+
+        api = await window.cardano.eternl.enable();
+        out("errorOutput", "");
+
+        document.getElementById("signBtn").disabled = false;
+
+        document.getElementById("signBtn").classList.remove("bg-white/10", "text-gray-300");
+        document.getElementById("signBtn").classList.add("bg-blue-600", "text-white");
+
+      } catch (err) {
+        out("errorOutput", "Connect error: " + err.message);
+      }
+    };
+
+    // Sign message
+    document.getElementById("signBtn").onclick = async () => {
+      try {
+        const address = await api.getChangeAddress();
+
+        const msg = document.getElementById("msgInput").value.trim();
+        if (!msg) throw new Error("Message is empty");
+
+        // text → hex
+        const hexPayload = [...new TextEncoder().encode(msg)]
+          .map(b => b.toString(16).padStart(2, "0"))
+          .join("");
+
+        const signature = await api.signData(address, hexPayload);
+
+        out("signOutput", JSON.stringify(signature, null, 2));
+
+        // POST to backend
+        const response = await fetch("/sig", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: msg,
+            payload_hex: hexPayload,
+            address: address,
+            key: signature.key,
+            signature: signature.signature
+          })
+        });
+
+        console.log("Backend /sig response:", await response.text());
+
+      } catch (err) {
+        out("errorOutput", "Sign error: " + err.message);
+      }
+    };
+  </script>
+
+</body>
+
+</html>
