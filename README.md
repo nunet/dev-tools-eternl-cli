@@ -4,7 +4,7 @@ A command-line interface tool designed to facilitate data signing using the Eter
 
 ## Overview
 
-`eternl-cli` acts as a bridge between your command line and the Eternl browser wallet. When executed, it spins up a local HTTP server and opens a browser window, prompting the user to sign a specific message or payload. It then captures the signature, verifies it against CIP-8/COSE standards, and outputs the result to the terminal.
+`eternl-cli` acts as a bridge between your command line and the Eternl browser wallet. When executed, it spins up a local HTTP server and opens a browser window, prompting the user to sign a specific message or payload. It then captures the signature, verifies it against `CIP-8 / COSE` standards, and outputs the result to the terminal.
 
 ## Features
 
